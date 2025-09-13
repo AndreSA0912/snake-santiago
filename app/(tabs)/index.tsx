@@ -1,98 +1,172 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import React, { useState, useEffect } from "react";
+import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+const GRID_SIZE = 15;
+const CELL_SIZE = 20;
+const INITIAL_SNAKE = [{ x: 7, y: 7 }];
+const INITIAL_DIRECTION = { x: 1, y: 0 };
 
-export default function HomeScreen() {
+export default function App() {
+  const [snake, setSnake] = useState(INITIAL_SNAKE);
+  const [food, setFood] = useState(randomFood());
+  const [direction, setDirection] = useState(INITIAL_DIRECTION);
+  const [score, setScore] = useState(0);
+  const [snakeColor, setSnakeColor] = useState("green");
+
+  // Movimiento automático
+  useEffect(() => {
+    const interval = setInterval(moveSnake, 200);
+    return () => clearInterval(interval);
+  }, [snake, direction]);
+
+  // Función para mover la serpiente
+  function moveSnake() {
+    const head = { 
+      x: snake[0].x + direction.x, 
+      y: snake[0].y + direction.y 
+    };
+
+    // Game over si se sale del tablero
+    if (
+      head.x < 0 || head.x >= GRID_SIZE ||
+      head.y < 0 || head.y >= GRID_SIZE
+    ) {
+      resetGame();
+      return;
+    }
+
+    // Game over si choca consigo misma
+    for (let part of snake) {
+      if (part.x === head.x && part.y === head.y) {
+        resetGame();
+        return;
+      }
+    }
+
+    const newSnake = [head, ...snake];
+
+    // Comer comida
+    if (head.x === food.x && head.y === food.y) {
+      setScore(score + 1);
+      setFood(randomFood());
+      setSnakeColor(randomColor()); // cambia color al anotar
+    } else {
+      newSnake.pop();
+    }
+
+    setSnake(newSnake);
+  }
+
+  // Reiniciar juego
+  function resetGame() {
+    setSnake(INITIAL_SNAKE);
+    setDirection(INITIAL_DIRECTION);
+    setFood(randomFood());
+    setScore(0);
+    setSnakeColor("green");
+  }
+
+  // Generar comida aleatoria
+  function randomFood() {
+    return {
+      x: Math.floor(Math.random() * GRID_SIZE),
+      y: Math.floor(Math.random() * GRID_SIZE),
+    };
+  }
+
+  // Generar color aleatorio
+  function randomColor() {
+    const colors = ["green", "blue", "red", "orange", "purple", "pink"];
+    return colors[Math.floor(Math.random() * colors.length)];
+  }
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+    <View style={styles.container}>
+      <Text style={styles.score}>Puntuación: {score}</Text>
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+      {/* Tablero */}
+      <View
+        style={{
+          width: GRID_SIZE * CELL_SIZE,
+          height: GRID_SIZE * CELL_SIZE,
+          backgroundColor: "#eee",
+          flexDirection: "row",
+          flexWrap: "wrap",
+        }}
+      >
+        {Array.from({ length: GRID_SIZE * GRID_SIZE }).map((_, index) => {
+          const x = index % GRID_SIZE;
+          const y = Math.floor(index / GRID_SIZE);
+
+          let backgroundColor = "#eee";
+
+          // Comida
+          if (food.x === x && food.y === y) {
+            backgroundColor = "red";
+          }
+
+          // Serpiente
+          snake.forEach((part) => {
+            if (part.x === x && part.y === y) {
+              backgroundColor = snakeColor;
+            }
+          });
+
+          return (
+            <View
+              key={index}
+              style={{
+                width: CELL_SIZE,
+                height: CELL_SIZE,
+                backgroundColor,
+                borderWidth: 0.5,
+                borderColor: "#ddd",
+              }}
+            />
+          );
+        })}
+      </View>
+
+      {/* Controles */}
+      <View style={styles.controls}>
+        <TouchableOpacity onPress={() => setDirection({ x: 0, y: -1 })}>
+          <Text style={styles.button}>⬆️</Text>
+        </TouchableOpacity>
+        <View style={{ flexDirection: "row" }}>
+          <TouchableOpacity onPress={() => setDirection({ x: -1, y: 0 })}>
+            <Text style={styles.button}>⬅️</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => setDirection({ x: 1, y: 0 })}>
+            <Text style={styles.button}>➡️</Text>
+          </TouchableOpacity>
+        </View>
+        <TouchableOpacity onPress={() => setDirection({ x: 0, y: 1 })}>
+          <Text style={styles.button}>⬇️</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  container: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "#fff",
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  score: {
+    fontSize: 20,
+    fontWeight: "bold",
+    marginBottom: 10,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  controls: {
+    marginTop: 20,
+    alignItems: "center",
+  },
+  button: {
+    fontSize: 30,
+    margin: 10,
   },
 });
+
